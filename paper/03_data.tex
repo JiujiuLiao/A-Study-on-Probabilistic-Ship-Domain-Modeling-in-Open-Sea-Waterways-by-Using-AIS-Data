@@ -1,0 +1,162 @@
+% Section content (chapter title set in chapters.tex)
+
+This section describes the AIS dataset used in this study and the data processing pipeline, including trajectory extraction, interpolation, and open sea filtering.
+
+\section{AIS dataset}
+\label{subsec:ais_dataset}
+
+The AIS broadcasts two categories of messages at different temporal frequencies: dynamic messages (Types~1, 2, 3, and~18) and static messages (Type~5). Dynamic messages contain real-time navigational data, including position coordinates, Speed Over Ground (SOG), Course Over Ground (COG), heading, and timestamp. Static messages provide vessel characteristics such as ship name, ship type, dimensional parameters, and IMO number. Due to the time-critical nature of positional information, dynamic messages are transmitted at higher frequencies (every 2--10~seconds for Class~A transponders) compared to static messages (every 6~minutes). Tables~\ref{tab:dynamic_variables} and~\ref{tab:static_variables} provide detailed descriptions of the key variables used in this study.
+
+The AIS dataset employed in this study covers the North Sea and Baltic Sea regions, with geographical boundaries defined by latitudes from $51.85^\circ$N to $60.49^\circ$N and longitudes from $4.85^\circ$E to $14.3^\circ$E. The data were provided by the European Maritime Safety Agency (EMSA) and span the same geographical extent as the dataset described by \cite{paulig2024open}. The temporal coverage extends from July~10, 2021, to July~19, 2021 (10~days), encompassing a total of 42{,}043{,}120 AIS records, comprising 37{,}833{,}332 dynamic messages and 4{,}209{,}788 static messages. Figure~\ref{fig:study_area} illustrates the spatial extent of the study area.
+
+\begin{table}[htbp]
+\centering
+\caption{Variables in dynamic AIS data (Message Types 1, 2, 3, and 18).}
+\label{tab:dynamic_variables}
+\begin{tabular}{@{}llp{7.5cm}@{}}
+\toprule
+Variable & Type & Description \\
+\midrule
+MMSI & Integer & Maritime Mobile Service Identity, a unique 9-digit identifier assigned to each vessel \\
+timestamp & Datetime & UTC timestamp of message reception \\
+latitude & Float & Ship's latitude position in decimal degrees \\
+longitude & Float & Ship's longitude position in decimal degrees \\
+speed & Float & Speed over ground in knots (0--102.2; 102.3 indicates not available) \\
+course & Float & Course over ground in degrees (0--359.9; 360 indicates not available) \\
+heading & Integer & True heading in degrees (0--359; 511 indicates not available) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Variables in static AIS data (Message Type 5).}
+\label{tab:static_variables}
+\begin{tabular}{@{}llp{7.5cm}@{}}
+\toprule
+Variable & Type & Description \\
+\midrule
+MMSI & Integer & Maritime Mobile Service Identity \\
+imo & Integer & IMO ship identification number \\
+shipname & String & Name of the vessel \\
+ship\_type & Integer & Numeric code indicating vessel type (e.g., 70--79 for cargo, 80--89 for tankers) \\
+to\_bow & Float & Distance from GPS antenna to bow (m) \\
+to\_stern & Float & Distance from GPS antenna to stern (m) \\
+to\_port & Float & Distance from GPS antenna to port side (m) \\
+to\_starboard & Float & Distance from GPS antenna to starboard side (m) \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+\small
+\item Note: Ship length is calculated as \texttt{to\_bow} + \texttt{to\_stern}; ship beam is calculated as \texttt{to\_port} + \texttt{to\_starboard}.
+\end{tablenotes}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{img/trajectory_pipeline_combined.png}
+    \caption{Spatial distribution of AIS vessel trajectories in the study area covering the North Sea and Baltic Sea regions.}
+    \label{fig:study_area}
+\end{figure}
+
+\section{Trajectory extraction}
+\label{subsec:trajectory_extraction}
+
+This study employs the PyTSA framework \citep{paulig2024open} for trajectory extraction from raw AIS data. The processing pipeline consists of four steps.
+
+\textbf{Step~1: AIS message decoding.} Raw AIS messages, encoded in NMEA~0183 format, are decoded into structured data records containing the variables listed in Tables~\ref{tab:dynamic_variables} and~\ref{tab:static_variables}. Table~\ref{tab:ais_raw_messages} shows examples of raw AIS messages before decoding.
+
+\begin{table}[htbp]
+\centering
+\caption{Examples of raw AIS message data.}
+\label{tab:ais_raw_messages}
+\footnotesize
+\begin{tabular}{@{}cp{12cm}@{}}
+\toprule
+\textbf{Type} & \textbf{Raw Message Example} \\
+\midrule
+1 &
+\texttt{!ABVDM,1,1,3,B,337m400PAQPlq7LP88pJ>p7n01<@,0*05} \\
+\addlinespace[0.5em]
+5 &
+\texttt{!AIVDM,2,1,1,B,539K=9P25ECh@`pf220lE8eE:0TV22222222220t1`@155Um04i1H4Tjw,0*54} \\
+& \texttt{!AIVDM,2,2,1,B,Q1H4Tjp8888880,2*74} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Step~2: Data filtering.} Several filtering conditions are applied to remove invalid or irrelevant messages:
+\begin{itemize}
+    \item MMSI values must be exactly 9~digits to exclude invalid identifiers;
+    \item SOG must exceed 5~knots to exclude anchored, moored, or slow-moving vessels that lack clear navigational intent relevant to ship domain analysis;
+    \item COG must fall within the valid range of $[0^\circ, 360^\circ]$;
+    \item SOG values of 102.3~knots are excluded, as this value indicates ``speed not available'' in the AIS standard.
+\end{itemize}
+
+\textbf{Step~3: Trajectory construction.} The $\alpha$-method \citep{paulig2024open} is applied with $\alpha = 0.05$ to construct trajectories via the split-point procedure described in Section~\ref{subsec:pytsa}. For each pair of consecutive AIS messages, five metrics---temporal difference, velocity change, turning rate, reported vs.\ calculated speed discrepancy, and inter-point distance---are evaluated against their respective $(1-\alpha)$-quantile thresholds. All thresholds are computed in a ship-length-dependent manner using nine length bins. If any metric exceeds its threshold, a split point is inserted. After splitting, single-message sub-trajectories are discarded and adjacent sub-trajectories are re-examined for potential rejoining if no split point exists between them.
+
+\textbf{Step~4: Trajectory quality filtering.} Additional quality filters are applied to remove low-quality trajectories. A trajectory is rejected if it contains fewer than 50 data points, which is insufficient to reliably represent vessel movement, or if its convex hull area is smaller than $3 \times 10^4$~m$^2$, indicating the vessel remained within a confined area (e.g., circling at anchorage). However, trajectories with a spatial span exceeding $0.05^\circ$ (approximately 5.5~km) in latitude or longitude are retained regardless of convex hull area, as they likely represent straight-line passages.
+
+After applying the above processing steps, the final dataset contains 5{,}197 unique vessels and 18{,}491 trajectories. Table~\ref{tab:ship_type_stats} presents the ship length statistics by vessel type, Figure~\ref{fig:ship_length_boxplot} shows the length distribution, and Figure~\ref{fig:ship_type_pie} shows the composition of vessel types. Cargo vessels constitute the largest identified category (1{,}367 ships), followed by tankers (445) and other vessel types (210). A substantial proportion of vessels (2{,}781) are classified as ``NOTAVAILABLE,'' indicating that no static AIS message (Type~5) was received within the dataset's temporal or spatial boundaries. These vessels are excluded from the ship type-specific analysis but retained in the overall domain modeling.
+
+\begin{table}[htbp]
+\centering
+\caption{Ship length statistics by vessel type.}
+\label{tab:ship_type_stats}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Ship Type & Count & Min (m) & Max (m) & Mean (m) \\
+\midrule
+PASSENGER & 97 & 12.0 & 344.0 & 148.3 \\
+TANKER & 445 & 35.0 & 333.0 & 151.0 \\
+CARGO & 1{,}367 & 15.0 & 400.0 & 134.0 \\
+OTHER & 210 & 12.0 & 175.0 & 66.8 \\
+MILITARY & 7 & 24.0 & 52.0 & 39.6 \\
+SAILING & 42 & 17.0 & 89.0 & 39.2 \\
+NOTAVAILABLE & 2{,}781 & 10.0 & 325.0 & 32.0 \\
+TUGTOW & 122 & 14.0 & 132.0 & 34.6 \\
+HSC & 8 & 21.0 & 31.0 & 26.4 \\
+FISHING & 101 & 10.0 & 78.0 & 29.4 \\
+PLEASURE & 17 & 15.0 & 72.0 & 29.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{img/ship_length_boxplot.png}
+    \caption{Ship length distribution by vessel type.}
+    \label{fig:ship_length_boxplot}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{img/ship_type_pie_charts.png}
+    \caption{Distribution of vessel types in the dataset.}
+    \label{fig:ship_type_pie}
+\end{figure}
+
+\section{Trajectory interpolation}
+\label{subsec:interpolation}
+
+Since AIS transmission frequencies vary depending on vessel speed and navigational status, raw position reports are irregularly spaced in time. To obtain synchronized snapshots of vessel positions for CSSD computation, the AIS data are interpolated at uniform time intervals. Following the approach of \citet{Zhang2015}, linear interpolation is applied to both spatial coordinates (latitude and longitude) and kinematic variables (SOG and COG) at fixed 30-second intervals. For COG interpolation, angular wrapping is handled to avoid discontinuities at the $0^\circ$/$360^\circ$ boundary. Figure~\ref{fig:interpolation_demo} illustrates the interpolation procedure.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{img/interpolation_process_demo.png}
+    \caption{Demonstration of the temporal interpolation process. Raw AIS position reports at irregular intervals (top) are interpolated to uniform 30-second intervals (bottom).}
+    \label{fig:interpolation_demo}
+\end{figure}
+
+\section{Open sea filtering}
+\label{subsec:open_sea}
+
+A key objective of this study is to construct probabilistic ship domains for open sea environments. To define ``open sea'' objectively and reproducibly, the distance from each CSSD record's own-ship position to the nearest land boundary is computed using Natural Earth 10\,m land polygons, which include coastlines, riverbanks, and lake shores. This ensures that inland waterways, estuaries, and coastal channels are automatically excluded. A CSSD record is retained only if the own ship is located at least 5~nautical miles from the nearest land boundary:
+\begin{equation}
+    d_{\text{land}}(\text{lat}, \text{lon}) \geq 5 \text{ NM}.
+    \label{eq:open_sea}
+\end{equation}
+
+The 5~NM threshold provides a practical separation between coastal navigation---where vessel behavior is strongly influenced by geographic constraints, traffic separation schemes, and fairway regulations---and open sea navigation, where vessels have greater freedom in choosing their passing distances. Points located inside land polygons (indicating inland waterways) are assigned $d_{\text{land}} = -1$ and automatically excluded.
+
+The open sea filtering is applied after CSSD computation (described in Section~\ref{sec:cssd}). Of the 291{,}532 total CSSD records, 171{,}774 (58.9\%) are retained after filtering, with the remainder located within 5~NM of land. The retained records have a mean distance to land of 12.6~NM and a maximum of 145.7~NM.

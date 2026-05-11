@@ -1,0 +1,111 @@
+% Section content (chapter title set in chapters.tex)
+
+This section describes the methodology used to compute Critical Ship Safety Distance (CSSD) records from the interpolated AIS trajectories, following the per-sector scanning approach of \cite{zhang2019probabilistic}.
+
+\section{Overview}
+\label{subsec:cssd_overview}
+
+The CSSD computation proceeds in three stages:
+\begin{enumerate}
+    \item \emph{SSD computation}: At each interpolated time step, the \emph{relative bearing} from the own ship to every nearby target is computed and used to assign each target to one of 24 sectors of $15^\circ$. Within each sector, the nearest qualifying target is identified and the distance to it is recorded as the Ship Safety Distance (SSD).
+    \item \emph{CSSD aggregation}: SSD records are grouped by own ship, bearing sector, and 30-minute time window; the minimum distance within each group defines the CSSD.
+    \item \emph{Open sea filtering}: CSSD records are retained only where the own ship is at least 5~NM from the nearest land boundary (Section~\ref{subsec:open_sea}).
+\end{enumerate}
+The complete procedure is summarized in Algorithm~\ref{alg:cssd}.
+
+\begin{algorithm}[htbp]
+\caption{SSD/CSSD computation}
+\label{alg:cssd}
+\begin{algorithmic}[1]
+\Require Interpolated trajectories $\{T_i\}$, search radius $l_q = 2.5$~NM, distance threshold $l = 2.0$~NM, window duration $\Delta W = 1800$~s
+\Ensure CSSD records
+\Statex
+\For{each own ship $i$ and each time step $t$ in $T_i$}
+    \State $\mathcal{N} \gets$ neighbors within $l_q$ via KD-tree \Comment{spatial pre-filter}
+    \For{each candidate $j \in \mathcal{N}$}
+        \State Interpolate position of $j$ to time $t$
+        \State $d_{ij} \gets \mathrm{Haversine}(\mathrm{pos}_i(t),\; \mathrm{pos}_j(t))$
+        \State $\theta_{\mathrm{rel}} \gets (\mathrm{TrueBearing}(i \to j) - \mathrm{COG}_i) \bmod 360^\circ$
+        \State $s \gets \lfloor \theta_{\mathrm{rel}} / 15^\circ \rfloor$ \Comment{sector assignment}
+    \EndFor
+    \For{each sector $s$ that contains at least one candidate}
+        \State $j^*_s \gets \arg\min_{j \in s} d_{ij}$ subject to $d_{ij^*_s} \leq l$ \Comment{nearest per sector}
+        \If{$j^*_s$ exists}
+            \State $\mathrm{SSD}(i, t, s) \gets d_{ij^*_s}$
+            \State $w \gets \lfloor t / \Delta W \rfloor$ \Comment{time window ID}
+            \State Store $(\mathrm{SSD}, s, w)$ with full record details
+        \EndIf
+    \EndFor
+\EndFor
+\Statex
+\For{each group $(i, s, w)$}
+    \State $\mathrm{CSSD}(i, s, w) \gets \min_{t \in W_w} \mathrm{SSD}(i, t, s)$ \Comment{aggregation}
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\section{SSD computation}
+\label{subsec:ssd_computation}
+
+At each interpolated time step $t$, the SSD for a given own ship is computed as follows.
+
+\textbf{Step~1: Neighbor search.} All vessels within a search radius of $l_q = 2.5$~NM of the own ship are identified using a KD-tree spatial index. The KD-trees are constructed per time bucket (300-second bins) and cached for reuse across nearby time steps.
+
+\textbf{Step~2: Temporal synchronization.} For each candidate target vessel, the position at the exact timestamp $t$ of the own ship is obtained through linear interpolation of the target's two bracketing AIS records. An interpolation quality check ensures that the time gap between these two bracketing messages does not exceed 600~seconds; otherwise, the interpolated position is considered unreliable and the candidate is discarded.
+
+\textbf{Step~3: Distance computation.} The Haversine distance between the own ship and each synchronized target position is computed:
+\begin{equation}
+    d = 2R \arcsin \sqrt{\sin^2 \frac{\Delta\phi}{2} + \cos\phi_1 \cos\phi_2 \sin^2 \frac{\Delta\lambda}{2}},
+    \label{eq:haversine}
+\end{equation}
+where $(\phi_1, \lambda_1)$ and $(\phi_2, \lambda_2)$ are the latitudes and longitudes of the own ship and target ship, respectively, $\Delta\phi = \phi_2 - \phi_1$, $\Delta\lambda = \lambda_2 - \lambda_1$, and $R = 3440.065$~NM is the Earth's radius. Only targets with $d \leq l = 2.0$~NM are retained.
+
+\textbf{Step~4: Relative bearing and sector assignment.} For each remaining candidate, the true bearing (TB) from the own ship at $(\phi_1, \lambda_1)$ to the target ship at $(\phi_2, \lambda_2)$ is the direction measured clockwise from geographic North, computed as:
+\begin{equation}
+    \mathrm{TB} = \operatorname{atan2}\!\left(\sin\Delta\lambda \cdot \cos\phi_2, \; \cos\phi_1 \sin\phi_2 - \sin\phi_1 \cos\phi_2 \cos\Delta\lambda\right),
+    \label{eq:true_bearing}
+\end{equation}
+where the result is mapped to $[0^\circ, 360^\circ)$. The true bearing is measured clockwise from geographic North and is therefore independent of the own ship's heading. To define sectors relative to the own ship's bow, the relative bearing is obtained by subtracting the own ship's course over ground:
+\begin{equation}
+    \theta_{\mathrm{rel}} = (\mathrm{TB} - \mathrm{COG}_{\mathrm{own}}) \bmod 360^\circ.
+    \label{eq:rel_bearing}
+\end{equation}
+This ensures that $\theta_{\mathrm{rel}} = 0^\circ$ always corresponds to dead ahead, regardless of the ship's geographic heading. The sector index is then assigned as $s = \lfloor \theta_{\mathrm{rel}} / 15^\circ \rfloor$, distributing each candidate into one of 24 bearing sectors. Figure~\ref{fig:bearing_sector} illustrates this process.
+
+\textbf{Step~5: Per-sector nearest neighbor selection.} Within each bearing sector $s$, only the closest qualifying target is retained:
+\begin{equation}
+    \mathrm{SSD}(i, t, s) = \min_{j \in s} \; d_{ij}(t), \quad d_{ij}(t) \leq l.
+    \label{eq:ssd_def}
+\end{equation}
+This per-sector scanning approach, consistent with \cite{zhang2019probabilistic}, records the nearest target in each occupied sector independently at every time step, ensuring that safety distances are captured in all directions simultaneously.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{img/bearing_sector_assignment.png}
+    \caption{Bearing and sector assignment. (a)~The true bearing (TB) from the own ship to the target is measured clockwise from true North; the relative bearing $\theta_{\mathrm{rel}} = (\mathrm{TB} - \mathrm{COG}) \bmod 360^\circ$ is measured from the own ship's heading. (b)~The surrounding space is divided into 24 sectors of $15^\circ$ each; the target is assigned to the sector containing its relative bearing.}
+    \label{fig:bearing_sector}
+\end{figure}
+
+\section{CSSD aggregation}
+\label{subsec:cssd_aggregation}
+
+The SSD records are aggregated into CSSD records using time-window grouping. For each combination of own ship $i$, bearing sector $s$, and time window $W_w$, the CSSD is defined as:
+\begin{equation}
+    \mathrm{CSSD}(i, s, w) = \min_{t \in W_w} \mathrm{SSD}_i(t, s).
+    \label{eq:cssd_agg}
+\end{equation}
+The window duration is set to 30~minutes ($\Delta W = 1800$~s), which is sufficiently long to capture complete passing encounters while preventing a single sustained close-proximity event from generating excessive records. Each CSSD record retains the full details (positions, courses, speeds, and ship properties of both vessels) corresponding to the minimum-distance time step.
+
+\section{CSSD computation results}
+\label{subsec:cssd_results}
+
+Applying the pipeline described above to the 18{,}486 interpolated trajectories yields 291{,}532 CSSD records. After open sea filtering (Section~\ref{subsec:open_sea}), 171{,}774 records (58.9\%) are retained. The majority of open-sea records belong to cargo vessels (89{,}973), followed by tankers (33{,}316), vessels with unavailable type information (29{,}638), passenger ships (7{,}950), and other types including tugtow (3{,}418), fishing (2{,}368), and sailing vessels (480).
+
+Figure~\ref{fig:cssd_spatial} shows the spatial distribution of all 291{,}532 CSSD records, distinguishing between open-sea records ($d_{\mathrm{land}} \geq 5$~NM, blue) and coastal records ($d_{\mathrm{land}} < 5$~NM, grey). The open-sea records are concentrated along the major shipping routes in the North Sea, Skagerrak, Kattegat, and the southern Baltic Sea.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.6\textwidth]{img/cssd_spatial_distribution.png}
+    \caption{Spatial distribution of CSSD records. Open sea (blue, 171{,}774) and coastal (grey, 119{,}758). The 171{,}774 open-sea records are retained for domain modeling.}
+    \label{fig:cssd_spatial}
+\end{figure}

@@ -1,0 +1,60 @@
+\documentclass[12pt]{article}
+\usepackage{amsmath, amssymb}
+\usepackage[margin=2.5cm]{geometry}
+\begin{document}
+
+\section*{Desired boundary derivation}
+
+\textbf{Setup:} Consider a single bearing sector with angular width $\Delta\theta = 2\pi / m$.
+After removing the bottom 5\% outliers and shifting by $r_{\min}$, we have the shifted variable
+$\delta = r - r_{\min}$, and its probability density function $f_\delta(\delta)$ estimated by KDE.
+
+\bigskip
+\textbf{Step 1: Number of records in a thin ring.}
+
+At distance $r$ from the own ship, consider a thin annular ring of width $dr$.
+The number of CSSD records falling in this ring (within one sector) is:
+\begin{equation}
+    dN = n \cdot f_\delta(r - r_{\min}) \cdot dr
+\end{equation}
+where $n$ is the total number of filtered CSSD records in the sector,
+and $f_\delta(r - r_{\min}) \cdot dr$ gives the probability that a record falls in $[r, r+dr]$.
+
+\bigskip
+\textbf{Step 2: Arc length of the ring.}
+
+At distance $r$, the arc length of the sector is:
+\begin{equation}
+    L(r) = r \cdot \Delta\theta
+\end{equation}
+A sector at $r = 1.0$~NM has arc length $1.0 \cdot \Delta\theta$;
+at $r = 2.0$~NM the arc length doubles to $2.0 \cdot \Delta\theta$.
+
+\bigskip
+\textbf{Step 3: Ship density per unit arc length.}
+
+The density of ships per unit arc length at distance $r$ is:
+\begin{equation}
+    \rho(r)
+    = \frac{dN}{L(r) \cdot dr}
+    = \frac{n \cdot f_\delta(r - r_{\min}) \cdot dr}{r \cdot \Delta\theta \cdot dr}
+    = \frac{n}{\Delta\theta} \cdot \frac{f_\delta(r - r_{\min})}{r}
+\end{equation}
+
+\textbf{Intuition:} The same probability density $f_\delta$ spread over a longer arc (larger $r$)
+yields a lower spatial density. Dividing by $r$ accounts for this geometric effect.
+
+\bigskip
+\textbf{Step 4: Desired boundary.}
+
+Since $n / \Delta\theta$ is a constant (independent of $r$), the distance that maximizes
+the ship density is:
+\begin{equation}
+    r^*(\theta) = \arg\max_{r} \; \frac{f_\delta(r - r_{\min}(\theta))}{r}
+\end{equation}
+
+This is the \emph{desired boundary}: the distance at which ships are most densely
+concentrated per unit arc length --- i.e., the passing distance that navigators
+most commonly maintain.
+
+\end{document}

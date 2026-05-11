@@ -1,0 +1,109 @@
+% Section content (chapter title set in chapters.tex)
+
+This section presents the theoretical foundations underlying this study. Section~\ref{subsec:prob_domain} describes the probabilistic ship domain framework proposed by \cite{zhang2019probabilistic}, including the definitions of the ship safety distance, the critical ship safety distance, and the $\alpha$-domain construction procedure. Section~\ref{subsec:pytsa} summarizes the trajectory extraction methodology based on the $\alpha$-method introduced by \cite{paulig2024open}.
+
+\section{Probabilistic ship domain framework}
+\label{subsec:prob_domain}
+
+The probabilistic ship domain framework replaces the deterministic boundary of classical ship domain models with a continuous probability distribution derived from observed vessel traffic data. The construction proceeds in four steps: AIS data preprocessing, CSSD computation, abnormal data elimination, and $\alpha$-domain determination.
+
+\subsection{Ship safety distance and critical ship safety distance}
+
+Let the \emph{ship safety distance} (SSD) denote the distance from the own ship to the nearest neighboring vessel at a given time instant. As illustrated in Figure~\ref{fig:ssd_cssd}(a), the SSD is the minimum distance from the own ship to any neighboring vessel within a distance threshold $l(\theta)$ at time $t$. As a ship encounter evolves over time, the SSD changes; the minimum value of the SSD recorded during the entire encounter is defined as the \emph{critical ship safety distance} (CSSD), as shown in Figure~\ref{fig:ssd_cssd}(b). The CSSD is conceptually equivalent to the closest point of approach (CPA) distance and represents the closest distance maintained between two vessels during a passing event \citep{montewka2020discussion}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{img/background_ssd_cssd.png}
+    \caption{Illustration of the ship safety distance (SSD) and critical ship safety distance (CSSD). (a)~At time $t_1$, the SSD is the minimum distance from the own ship to any neighboring vessel within $l(\theta)$. (b)~At time $t_2$, the targets have moved; the CSSD is the minimum SSD across the entire encounter.}
+    \label{fig:ssd_cssd}
+\end{figure}
+
+The distance threshold $l(\theta)$ defines the observation area beyond which a target ship is not considered a potential collision threat. In the original study, $l(\theta)$ was set to 2~NM for the Singapore Strait \citep{zhang2019probabilistic}. As clarified by \cite{zhang2020response}, $l(\theta)$ serves primarily as an efficiency parameter to reduce the computational complexity from $O(n^2)$ and should be set larger than the expected domain boundary; its value may be adjusted according to the characteristics of the study area.
+
+The area surrounding the own ship is divided into $m$ bearing sectors, each spanning $\Delta\theta = 360^\circ / m$ degrees, as illustrated in Figure~\ref{fig:bearing_sectors}. The relative bearing from the own ship to a target ship is computed as $\theta_{\text{rel}} = (\text{TB} - \text{COG}) \bmod 360^\circ$, where TB is the true bearing and COG is the own ship's course over ground. Each CSSD record is assigned to its corresponding sector based on the relative bearing. For each sector $\theta$, let $n$ denote the total number of CSSD records and $r_1, r_2, \ldots, r_n$ their distances.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{img/background_bearing_sectors.png}
+    \caption{(a)~Definition of true bearing (TB) and relative bearing ($\theta_{\text{rel}}$) between the own ship and a target ship. (b)~Division of the area around the own ship into 24 bearing sectors of $15^\circ$ each. Sector $s=0$ corresponds to the bow direction ($0^\circ$).}
+    \label{fig:bearing_sectors}
+\end{figure}
+
+\subsection{Abnormal CSSD data elimination}
+
+The raw CSSD data may contain abnormal records caused by erroneous AIS positions, human errors, or exceptional navigational situations such as accidents. These outliers, which appear as data points with extremely small distances near the own ship, must be removed before domain construction. \cite{zhang2019probabilistic} proposed converting the CSSD data into a two-dimensional image and applying a salt-and-pepper noise elimination algorithm inspired by image processing techniques. An alternative approach, adopted in the present study, is to remove the bottom 5th percentile of distances in each sector, which provides a simpler and more reproducible method for outlier removal.
+
+After filtering, the minimum remaining distance in each sector defines the \emph{forbidden boundary}:
+\begin{equation}
+    r_{\min}(\theta) = \min\{r_i \mid r_i \geq r_{0.05}(\theta)\},
+    \label{eq:rmin}
+\end{equation}
+where $r_{0.05}(\theta)$ is the 5th-percentile distance in sector $\theta$. The forbidden boundary represents the closest approach distance observed under normal navigational conditions and delineates the area of highest collision risk around the own ship.
+
+\subsection{$\alpha$-domain construction}
+
+To characterize the distribution of CSSD values beyond the forbidden boundary, a shifted distance variable is defined:
+\begin{equation}
+    \delta(\theta) = r(\theta) - r_{\min}(\theta), \quad \delta \geq 0,
+    \label{eq:delta}
+\end{equation}
+where $r(\theta)$ is a CSSD record in sector $\theta$. Let $f_{\delta(\theta)}(x)$ denote the probability density function of the continuous random variable $\delta(\theta)$, defined on the sample space $[0, l(\theta)]$. The kernel density estimation (KDE) method with a Gaussian kernel is used to estimate $f_{\delta(\theta)}$ from the observed data:
+\begin{equation}
+    \hat{f}_{\delta(\theta)}(x) = \frac{1}{Kh} \sum_{i=1}^{K} \phi\left(\frac{x - x_i}{h}\right),
+    \label{eq:kde}
+\end{equation}
+where $K$ is the number of filtered CSSD records in the sector, $x_i = r_i - r_{\min}(\theta)$ are the shifted distances, $h$ is the bandwidth parameter (determined using Scott's rule), and $\phi(\cdot)$ is the standard Gaussian kernel function.
+
+The probabilistic ship domain with probability $0 \leq \alpha \leq 1$ is referred to as the $\alpha$-domain. The $\alpha$-boundary is defined as the set of distances at which the cumulative probability of the shifted CSSD distribution equals $\alpha$:
+\begin{equation}
+    R_\alpha(\theta) = \left\{ r_{\min}(\theta) + \delta(\theta) \;\middle|\; \int_0^{\delta(\theta)} f_{\delta(\theta)}(\omega) \, d\omega = \alpha, \; 0 \leq \delta(\theta) \leq l(\theta) - r_{\min}(\theta), \; 0^\circ \leq \theta \leq 360^\circ \right\}.
+    \label{eq:alpha_domain}
+\end{equation}
+When $\alpha = 0$, the $\alpha$-boundary coincides with the forbidden boundary $r_{\min}(\theta)$. As $\alpha$ increases, the boundary expands outward, enclosing a larger proportion of the observed CSSD data. For example, the $\alpha = 0.5$ boundary encloses 50\% of the CSSD observations beyond the forbidden boundary, while the $\alpha = 0.9$ boundary encloses 90\%.
+
+\subsection{Desired boundary}
+
+In addition to the $\alpha$-contours, the framework defines a \emph{desired boundary} based on the spatial density of target ships. The ship density at distance $r$ from the own ship in a small sector of arc length is given by:
+\begin{equation}
+    \rho(r) = \frac{mn}{2\pi} \cdot \frac{f_{\delta(\theta)}(r - r_{\min})}{r},
+    \label{eq:density}
+\end{equation}
+where $m$ is the number of sectors and $n$ is the number of CSSD records. Since $mn / 2\pi$ is a constant, the desired boundary is determined by:
+\begin{equation}
+    r^*(\theta) = \arg\max_{r} \frac{f_{\delta(\theta)}(r - r_{\min}(\theta))}{r}.
+    \label{eq:desired}
+\end{equation}
+The desired boundary corresponds to the distance at which the ship density per unit arc length reaches its maximum. This represents the distance that navigators most commonly maintain when passing other vessels, analogous to the boundary definition in classical ship domain models \citep{Fujii_Tanaka_1971, Goodwin1975}. Together, the forbidden boundary, the desired boundary, and the $\alpha$-contours provide a comprehensive probabilistic characterization of navigational behavior around the own ship. Figure~\ref{fig:alpha_domain} illustrates the complete $\alpha$-domain construction: the left panel shows the polar representation with the forbidden boundary, desired boundary, and $\alpha$-contours; the right panel demonstrates the KDE fitting and CDF quantile inversion procedure for a single sector.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{img/background_alpha_domain.png}
+    \caption{Illustration of the $\alpha$-domain construction. (a)~Polar representation of the probabilistic ship domain showing the forbidden boundary ($\alpha=0$), the desired boundary ($r^*$), and the $\alpha$-contours for $\alpha=0.5$ and $\alpha=0.9$. The annotations show $r_{\min}(\theta)$ and $\delta(\theta)$ for a given bearing sector. (b)~KDE of the shifted CSSD data $\delta(\theta)$ in a single sector, illustrating the quantile inversion procedure: the $\alpha$-boundary distance $\delta_\alpha$ is determined by solving $F(\delta_\alpha) = \alpha$.}
+    \label{fig:alpha_domain}
+\end{figure}
+
+\section{Trajectory extraction using the $\alpha$-method}
+\label{subsec:pytsa}
+
+Raw AIS data cannot be used directly for ship domain modeling due to inherent data quality issues, including erroneous positions, invalid speed or course values, MMSI misuse, and intentional transceiver deactivation \citep{harati2007automatic}. The PyTSA (Python Trajectory Stream Analyzer) framework proposed by \cite{paulig2024open} provides a systematic, data-driven approach to extract clean vessel trajectories from raw AIS records.
+
+\subsection{Framework overview}
+
+The PyTSA framework consists of four processing phases: (1)~data collection and decoding, (2)~individual message filtering, (3)~trajectory construction via the split-point procedure, and (4)~post-filtering and quality assessment. The framework is designed to be universally applicable regardless of geographical region, as its filtering criteria are derived from the empirical distributions of the data rather than relying on predefined thresholds.
+
+\subsection{The split-point procedure}
+
+Central to the framework is the \emph{split-point procedure}, which identifies pairs of consecutive AIS messages within a trajectory that likely belong to separate navigational segments. The procedure evaluates five metrics between consecutive messages $m_i$ and $m_{i+1}$:
+\begin{enumerate}
+    \item \emph{Temporal difference}: The time gap $\text{unix}(m_{i+1}) - \text{unix}(m_i)$, where large gaps indicate interrupted transmissions or separate voyages.
+    \item \emph{Velocity change}: The absolute difference $|\text{sog}(m_{i+1}) - \text{sog}(m_i)|$, where sudden speed changes suggest trajectory discontinuities.
+    \item \emph{Turning rate}: The change in course over ground divided by the time difference, $(\text{cog}(m_{i+1}) - \text{cog}(m_i)) / (\text{unix}(m_{i+1}) - \text{unix}(m_i))$, where abnormally high turning rates indicate unrealistic maneuvers.
+    \item \emph{Reported vs.\ calculated speed}: The discrepancy between the average reported SOG and the speed estimated from positional and temporal data via the Haversine formula, which detects erroneous position reports.
+    \item \emph{Distance}: The Haversine distance between consecutive positions, where anomalously large jumps indicate erroneous positions or MMSI reuse.
+\end{enumerate}
+
+The parameter $\alpha$ controls the statistical power of the split-point detection. For each metric, the $(1 - \alpha)$-quantile of the corresponding empirical distribution function is computed as the split-point threshold. All quantile functions are computed in a ship-length-dependent manner, using nine length bins, to account for the different maneuvering capabilities of vessels of different sizes. When any metric exceeds its respective threshold for a pair of consecutive messages, a split point is inserted, dividing the trajectory into two sub-trajectories. After splitting, single-message sub-trajectories are discarded, and adjacent sub-trajectories are re-examined for potential rejoining if no split point is found between the last message of one and the first message of the next.
+
+\subsection{Post-filtering and trajectory assessment}
+
+Following trajectory construction, the \emph{average absolute change of course} $\bar{\Delta}(\mathcal{T}_k^>)$ is computed for each trajectory to assess its overall quality. Trajectories exhibiting erratic heading behavior, as indicated by a high average absolute change of course exceeding a maneuverability-dependent threshold $\pi_{\text{mag}}$, are excluded from further analysis. This post-filtering step ensures that only trajectories representing coherent, uninterrupted navigational segments are retained for downstream applications such as ship domain modeling.

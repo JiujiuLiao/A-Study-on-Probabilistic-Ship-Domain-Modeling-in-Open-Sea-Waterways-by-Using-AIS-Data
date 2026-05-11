@@ -1,0 +1,68 @@
+% ── Collision risk metrics: Distance, CR, DCPA, TCPA ──
+% Insert this block into 06_case_studies.tex after the risk classification itemize
+% and before the individual encounter subsections.
+
+In addition to the domain-based risk classification, three standard collision risk metrics are computed at each time step to quantify the encounter evolution: the actual distance~$d(t)$, the distance at the closest point of approach (DCPA), and the time to the closest point of approach (TCPA). The latter two are predictive quantities derived from the instantaneous kinematic states of both vessels under the assumption of constant course and speed.
+
+\subsubsection*{Actual distance and CPA}
+
+Let the own ship and target ship positions at time~$t$ be $\mathbf{p}_o(t) = (\varphi_o, \lambda_o)$ and $\mathbf{p}_t(t) = (\varphi_t, \lambda_t)$ in geodetic coordinates. The actual distance between the two vessels is computed using the haversine formula:
+\begin{equation}
+    d(t) = 2R \arcsin\!\sqrt{\sin^2\!\frac{\Delta\varphi}{2} + \cos\varphi_o \cos\varphi_t \sin^2\!\frac{\Delta\lambda}{2}},
+    \label{eq:haversine}
+\end{equation}
+where $R = 3440.065$~NM is the Earth's radius in nautical miles, $\Delta\varphi = \varphi_t - \varphi_o$, and $\Delta\lambda = \lambda_t - \lambda_o$. The closest point of approach (CPA) distance is defined as the minimum actual distance over the encounter duration:
+\begin{equation}
+    d_{\text{CPA}} = \min_{t} \, d(t).
+    \label{eq:cpa}
+\end{equation}
+
+\subsubsection*{DCPA and TCPA}
+
+The DCPA and TCPA are computed at each time step based on a local Cartesian approximation. At time~$t$, the relative position of the target with respect to the own ship is expressed in a local tangent plane:
+\begin{equation}
+    \Delta x(t) = (\lambda_t - \lambda_o) \cdot 60 \cos\bar{\varphi}, \qquad
+    \Delta y(t) = (\varphi_t - \varphi_o) \cdot 60,
+    \label{eq:rel_pos}
+\end{equation}
+where $\bar{\varphi} = (\varphi_o + \varphi_t)/2$ is the mean latitude, $\Delta x$ is the east--west displacement, and $\Delta y$ is the north--south displacement, both in nautical miles.
+
+The velocity components of each vessel are derived from their course over ground (COG) and speed over ground (SOG):
+\begin{equation}
+    v_x = \text{SOG} \cdot \sin(\text{COG}), \qquad
+    v_y = \text{SOG} \cdot \cos(\text{COG}),
+    \label{eq:velocity}
+\end{equation}
+where $v_x$ is the eastward component and $v_y$ is the northward component, both in knots (NM/h). The relative velocity of the target with respect to the own ship is:
+\begin{equation}
+    \Delta v_x = v_{x,t} - v_{x,o}, \qquad
+    \Delta v_y = v_{y,t} - v_{y,o}.
+    \label{eq:rel_vel}
+\end{equation}
+
+The TCPA is the predicted time at which the distance between the two vessels will reach its minimum, assuming both maintain their current course and speed:
+\begin{equation}
+    \text{TCPA}(t) = -\frac{\Delta x \, \Delta v_x + \Delta y \, \Delta v_y}{\Delta v_x^2 + \Delta v_y^2}.
+    \label{eq:tcpa}
+\end{equation}
+A positive TCPA indicates that the closest approach lies in the future; a negative value indicates that it has already passed. The DCPA is the predicted distance at the closest point of approach:
+\begin{equation}
+    \text{DCPA}(t) = \sqrt{\left(\Delta x + \Delta v_x \cdot \text{TCPA}\right)^2 + \left(\Delta y + \Delta v_y \cdot \text{TCPA}\right)^2}.
+    \label{eq:dcpa}
+\end{equation}
+
+It is important to note that DCPA and TCPA are \emph{instantaneous predictions} based on the kinematic state at time~$t$. As vessels alter course or speed during the encounter, these predictions change accordingly. At the moment of actual CPA, the TCPA approaches zero and the DCPA converges to the actual CPA distance~$d_{\text{CPA}}$; any residual discrepancy reflects course or speed changes occurring near the closest approach.
+
+\subsubsection*{Collision risk}
+
+The collision risk (CR) quantifies the degree of domain infringement at each time step, following the framework of \cite{zhang2020response}. Let $\theta(t)$ denote the relative bearing of the target at time~$t$, and let $d(t)$ be the actual distance. The CR is defined through piecewise linear interpolation across the $\alpha$-boundaries:
+\begin{equation}
+    \text{CR}(t) =
+    \begin{cases}
+        1 & \text{if } d(t) \leq r_{\min}(\theta), \\[4pt]
+        1 - \displaystyle\int_0^{d(t) - r_{\min}(\theta)} f_{\delta(\theta)}(\omega) \, d\omega & \text{if } r_{\min}(\theta) < d(t) \leq l(\theta), \\[4pt]
+        0 & \text{if } d(t) > l(\theta),
+    \end{cases}
+    \label{eq:cr}
+\end{equation}
+where $f_{\delta(\theta)}$ is the probability density function of the shifted CSSD in sector~$\theta$, as defined in Eq.~\eqref{eq:kde}. In practice, the CR is evaluated by linear interpolation through the discrete $\alpha$-breakpoints: $\text{CR} = 1$ inside the forbidden boundary, $\text{CR} = 0.5$ at the $\alpha = 0.5$ contour, and $\text{CR}$ decreases to~0 beyond the $\alpha = 0.95$ contour.

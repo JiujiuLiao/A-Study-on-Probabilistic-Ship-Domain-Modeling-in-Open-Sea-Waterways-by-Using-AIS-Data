@@ -1,0 +1,67 @@
+Loading CSSD data...
+Loaded 23,872 records
+======================================================================
+Filtering CSSD data to open sea regions
+======================================================================
+Input records: 23,872
+  region_1_baltic_south: 2,321 records (Southern Baltic, east of Denmark)
+  region_2_belt_sea: 4,088 records (Belt Sea corridor)
+  region_3_kattegat: 3,847 records (Kattegat open waters)
+  region_4_skagerrak: 971 records (Skagerrak open waters)
+  region_5_north_sea_east: 496 records (Eastern North Sea)
+
+Total open-sea records: 11,360 (47.6% of all)
+Unique ships: 2,714
+
+--- Statistics: Open Sea CSSD ---
+  Records: 11,360
+  Unique own ships: 2,714
+  Records/ship: 4.2
+  Distance: min=0.0018, median=0.879, mean=0.951, max=2.000 NM
+  5th percentile: 0.1954 NM
+
+  Ship types:
+    CARGO: 4,746
+    NOTAVAILABLE: 3,658
+    TANKER: 1,724
+    PASSENGER: 437
+    OTHER: 306
+    TUGTOW: 208
+    FISHING: 186
+    SAILING: 45
+
+  Speed categories:
+    slow: 6,101
+    medium: 4,584
+    fast: 675
+
+Open-sea CSSD saved to: /home/jiujiu/ship_domain/ship_domain_final_version/output/cssd_data/cssd_open_sea.parquet
+
+Saving subsets by ship type + speed...
+  CARGO_slow.parquet: 1,547 records, 420 ships
+  CARGO_medium.parquet: 2,760 records, 689 ships
+  CARGO_fast.parquet: 439 records, 156 ships
+  NOTAVAILABLE_slow.parquet: 3,485 records, 1055 ships
+  NOTAVAILABLE_medium.parquet: 170 records, 61 ships
+  TANKER_slow.parquet: 351 records, 112 ships
+  TANKER_medium.parquet: 1,345 records, 304 ships
+  PASSENGER_slow.parquet: 69 records, 16 ships
+  PASSENGER_medium.parquet: 174 records, 37 ships
+  PASSENGER_fast.parquet: 194 records, 46 ships
+  OTHER_slow.parquet: 226 records, 65 ships
+  OTHER_medium.parquet: 76 records, 30 ships
+  TUGTOW_slow.parquet: 177 records, 48 ships
+  FISHING_slow.parquet: 168 records, 35 ships
+
+Saved 14 subset files to: /home/jiujiu/ship_domain/ship_domain_final_version/output/cssd_data/by_type_speed
+
+Generating visualizations...
+/home/jiujiu/ship_domain/ship_domain_final_version/03_filter_and_visualize_cssd.py:170: MatplotlibDeprecationWarning: The 'labels' parameter of boxplot() has been renamed 'tick_labels' since Matplotlib 3.9; support for the old name will be dropped in 3.11.
+  bp = ax.boxplot(sector_data, labels=sector_labels, patch_artist=True,
+Plots saved to: /home/jiujiu/ship_domain/ship_domain_final_version/output/figures
+
+======================================================================
+Step 03 complete!
+  Open-sea CSSD records: 11,360
+  Figures saved to: /home/jiujiu/ship_domain/ship_domain_final_version/output/figures
+======================================================================

@@ -1,0 +1,71 @@
+Loading CSSD data...
+Loaded 75,773 records
+======================================================================
+Filtering CSSD data to open sea regions
+======================================================================
+Input records: 75,773
+  region_1_baltic_south: 7,148 records (Southern Baltic, east of Denmark)
+  region_2_belt_sea: 12,564 records (Belt Sea corridor)
+  region_3_kattegat: 12,082 records (Kattegat open waters)
+  region_4_skagerrak: 2,923 records (Skagerrak open waters)
+  region_5_north_sea_east: 1,853 records (Eastern North Sea)
+
+Total open-sea records: 35,596 (47.0% of all)
+Unique ships: 2,645
+
+--- Statistics: Open Sea CSSD ---
+  Records: 35,596
+  Unique own ships: 2,645
+  Records/ship: 13.5
+  Distance: min=0.0018, median=0.694, mean=0.795, max=2.000 NM
+  5th percentile: 0.1864 NM
+
+  Ship types:
+    NOTAVAILABLE: 13,949
+    CARGO: 12,940
+    TANKER: 4,958
+    PASSENGER: 1,151
+    OTHER: 1,084
+    FISHING: 588
+    TUGTOW: 587
+    SAILING: 170
+
+  Speed categories:
+    slow: 20,314
+    medium: 12,952
+    fast: 2,330
+
+Open-sea CSSD saved to: /home/jiujiu/ship_domain/ship_domain_final_version/output/cssd_data/cssd_open_sea.parquet
+
+Saving subsets by ship type + speed...
+  NOTAVAILABLE_slow.parquet: 13,436 records, 1041 ships
+  NOTAVAILABLE_medium.parquet: 488 records, 62 ships
+  CARGO_slow.parquet: 3,705 records, 379 ships
+  CARGO_medium.parquet: 7,581 records, 628 ships
+  CARGO_fast.parquet: 1,654 records, 152 ships
+  TANKER_slow.parquet: 903 records, 94 ships
+  TANKER_medium.parquet: 3,982 records, 289 ships
+  TANKER_fast.parquet: 73 records, 9 ships
+  PASSENGER_slow.parquet: 224 records, 16 ships
+  PASSENGER_medium.parquet: 425 records, 35 ships
+  PASSENGER_fast.parquet: 502 records, 43 ships
+  OTHER_slow.parquet: 757 records, 63 ships
+  OTHER_medium.parquet: 288 records, 32 ships
+  FISHING_slow.parquet: 528 records, 35 ships
+  FISHING_medium.parquet: 60 records, 9 ships
+  TUGTOW_slow.parquet: 487 records, 45 ships
+  TUGTOW_medium.parquet: 100 records, 11 ships
+  SAILING_slow.parquet: 170 records, 17 ships
+
+Saved 18 subset files to: /home/jiujiu/ship_domain/ship_domain_final_version/output/cssd_data/by_type_speed
+
+Generating visualizations...
+/home/jiujiu/ship_domain/ship_domain_final_version/03_filter_and_visualize_cssd.py:170: MatplotlibDeprecationWarning: The 'labels' parameter of boxplot() has been renamed 'tick_labels' since Matplotlib 3.9; support for the old name will be dropped in 3.11.
+  bp = ax.boxplot(sector_data, labels=sector_labels, patch_artist=True,
+Plots saved to: /home/jiujiu/ship_domain/ship_domain_final_version/output/figures
+
+======================================================================
+Step 03 complete!
+  Open-sea CSSD records: 35,596
+  Figures saved to: /home/jiujiu/ship_domain/ship_domain_final_version/output/figures
+======================================================================

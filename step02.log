@@ -1,0 +1,65 @@
+Loading pre-computed data...
+[32m[INFO][0m - You are using PyTSA version 2.3.15
+  Accepted ships: 5217
+  Interpolated ships: 5217
+======================================================================
+CSSD Computation - Vectorized Time-Slice Approach
+  (Paper-Faithful: Zhang & Meng, 2019)
+======================================================================
+  Sectors: 24 x 15 degrees
+  Distance threshold: 2.0 NM
+  Aggregation: min per (own_ship, sector) across ALL targets & time
+
+[STEP 1] Building time slices (interval=30s)...
+  Time slices: 28,800
+  Total points: 6,967,963
+  Ships per slice: mean=242, max=394, min=27
+  Build time: 5.3s
+
+[STEP 2] Computing CSSD (workers=12, slices=28,800)...
+  [1,000/28,800] aggregator: 4,264 keys, 1s elapsed, ETA 22s
+  [2,000/28,800] aggregator: 8,449 keys, 1s elapsed, ETA 13s
+  [3,000/28,800] aggregator: 11,578 keys, 1s elapsed, ETA 9s
+  [4,000/28,800] aggregator: 15,048 keys, 1s elapsed, ETA 8s
+  [5,000/28,800] aggregator: 20,705 keys, 1s elapsed, ETA 7s
+  [6,000/28,800] aggregator: 23,437 keys, 2s elapsed, ETA 6s
+  [7,000/28,800] aggregator: 26,793 keys, 2s elapsed, ETA 5s
+  [8,000/28,800] aggregator: 29,896 keys, 2s elapsed, ETA 5s
+  [9,000/28,800] aggregator: 31,539 keys, 2s elapsed, ETA 4s
+  [10,000/28,800] aggregator: 34,266 keys, 2s elapsed, ETA 4s
+  [11,000/28,800] aggregator: 36,924 keys, 2s elapsed, ETA 4s
+  [12,000/28,800] aggregator: 38,252 keys, 2s elapsed, ETA 3s
+  [13,000/28,800] aggregator: 41,495 keys, 2s elapsed, ETA 3s
+  [14,000/28,800] aggregator: 43,763 keys, 2s elapsed, ETA 3s
+  [15,000/28,800] aggregator: 45,739 keys, 3s elapsed, ETA 2s
+  [16,000/28,800] aggregator: 50,387 keys, 3s elapsed, ETA 2s
+  [17,000/28,800] aggregator: 52,340 keys, 3s elapsed, ETA 2s
+  [18,000/28,800] aggregator: 53,232 keys, 3s elapsed, ETA 2s
+  [19,000/28,800] aggregator: 57,874 keys, 3s elapsed, ETA 2s
+  [20,000/28,800] aggregator: 59,643 keys, 3s elapsed, ETA 1s
+  [21,000/28,800] aggregator: 61,289 keys, 3s elapsed, ETA 1s
+  [22,000/28,800] aggregator: 65,763 keys, 4s elapsed, ETA 1s
+  [23,000/28,800] aggregator: 67,055 keys, 4s elapsed, ETA 1s
+  [24,000/28,800] aggregator: 68,021 keys, 4s elapsed, ETA 1s
+  [25,000/28,800] aggregator: 70,181 keys, 4s elapsed, ETA 1s
+  [26,000/28,800] aggregator: 71,128 keys, 5s elapsed, ETA 1s
+  [27,000/28,800] aggregator: 72,301 keys, 5s elapsed, ETA 0s
+  [28,000/28,800] aggregator: 74,877 keys, 5s elapsed, ETA 0s
+  [28,800/28,800] aggregator: 75,773 keys, 5s elapsed, ETA 0s
+  Computation done in 5.4s
+
+[STEP 3] Building output DataFrame...
+  Total CSSD records: 75,773
+  Unique own ships: 4,342
+  Records per ship: 17.5 (max 24)
+  Distance range: 0.0003 - 1.9998 NM
+
+CSSD data saved to: /home/jiujiu/ship_domain/ship_domain_final_version/output/cssd_data/cssd_all.parquet
+File size: 4.5 MB
+CSV copy saved to: /home/jiujiu/ship_domain/ship_domain_final_version/output/cssd_data/cssd_all.csv
+
+======================================================================
+Step 02 complete!
+  CSSD records: 75,773
+  Unique ships: 4,342
+======================================================================

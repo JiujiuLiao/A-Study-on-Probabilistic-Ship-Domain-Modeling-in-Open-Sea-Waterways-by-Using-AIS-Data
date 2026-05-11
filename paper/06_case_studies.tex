@@ -1,0 +1,118 @@
+% Section content (chapter title set in chapters.tex)
+
+To demonstrate the practical applicability of the probabilistic ship domain for risk assessment, three real encounters are extracted from the interpolated AIS trajectories and analyzed against the overall CARGO domain (Section~\ref{subsec:domain_construction}, $n = 89{,}973$). Each case represents a canonical COLREGS encounter type: head-on, crossing, and overtaking.
+
+For each encounter, three collision risk metrics are computed at each time step to quantify the encounter evolution: the actual distance~$d(t)$, the distance at the closest point of approach (DCPA), and the time to the closest point of approach (TCPA). The latter two are predictive quantities derived from the instantaneous kinematic states of both vessels under the assumption of constant course and speed.
+
+\subsection*{Actual distance and CPA}
+
+Let the own ship and target ship positions at time~$t$ be $\mathbf{p}_o(t) = (\varphi_o, \lambda_o)$ and $\mathbf{p}_t(t) = (\varphi_t, \lambda_t)$ in geodetic coordinates. The actual distance between the two vessels is computed using the haversine formula:
+\begin{equation}
+    d(t) = 2R \arcsin\!\sqrt{\sin^2\!\frac{\Delta\varphi}{2} + \cos\varphi_o \cos\varphi_t \sin^2\!\frac{\Delta\lambda}{2}},
+    \label{eq:case_haversine}
+\end{equation}
+where $R = 3440.065$~NM is the Earth's radius in nautical miles, $\Delta\varphi = \varphi_t - \varphi_o$, and $\Delta\lambda = \lambda_t - \lambda_o$. The closest point of approach (CPA) distance is defined as the minimum actual distance over the encounter duration:
+\begin{equation}
+    d_{\text{CPA}} = \min_{t} \, d(t).
+    \label{eq:case_cpa}
+\end{equation}
+
+\subsection*{DCPA and TCPA}
+
+The DCPA and TCPA are computed at each time step based on a local Cartesian approximation. At time~$t$, the relative position of the target with respect to the own ship is expressed in a local tangent plane:
+\begin{equation}
+    \Delta x(t) = (\lambda_t - \lambda_o) \cdot 60 \cos\bar{\varphi}, \qquad
+    \Delta y(t) = (\varphi_t - \varphi_o) \cdot 60,
+    \label{eq:case_rel_pos}
+\end{equation}
+where $\bar{\varphi} = (\varphi_o + \varphi_t)/2$ is the mean latitude, $\Delta x$ is the east--west displacement, and $\Delta y$ is the north--south displacement, both in nautical miles.
+
+The velocity components of each vessel are derived from their course over ground (COG) and speed over ground (SOG):
+\begin{equation}
+    v_x = \text{SOG} \cdot \sin(\text{COG}), \qquad
+    v_y = \text{SOG} \cdot \cos(\text{COG}),
+    \label{eq:case_velocity}
+\end{equation}
+where $v_x$ is the eastward component and $v_y$ is the northward component, both in knots (NM/h). The relative velocity of the target with respect to the own ship is:
+\begin{equation}
+    \Delta v_x = v_{x,t} - v_{x,o}, \qquad
+    \Delta v_y = v_{y,t} - v_{y,o}.
+    \label{eq:case_rel_vel}
+\end{equation}
+
+The TCPA is the predicted time at which the distance between the two vessels will reach its minimum, assuming both maintain their current course and speed:
+\begin{equation}
+    \text{TCPA}(t) = -\frac{\Delta x \, \Delta v_x + \Delta y \, \Delta v_y}{\Delta v_x^2 + \Delta v_y^2}.
+    \label{eq:case_tcpa}
+\end{equation}
+A positive TCPA indicates that the closest approach lies in the future; a negative value indicates that it has already passed. The DCPA is the predicted distance at the closest point of approach:
+\begin{equation}
+    \text{DCPA}(t) = \sqrt{\left(\Delta x + \Delta v_x \cdot \text{TCPA}\right)^2 + \left(\Delta y + \Delta v_y \cdot \text{TCPA}\right)^2}.
+    \label{eq:case_dcpa}
+\end{equation}
+
+It is important to note that DCPA and TCPA are \emph{instantaneous predictions} based on the kinematic state at time~$t$. As vessels alter course or speed during the encounter, these predictions change accordingly. At the moment of actual CPA, the TCPA approaches zero and the DCPA converges to the actual CPA distance~$d_{\text{CPA}}$; any residual discrepancy reflects course or speed changes occurring near the closest approach.
+
+\subsection*{Collision risk}
+
+The collision risk (CR) quantifies the degree of domain infringement at each time step. Let $\theta(t)$ denote the relative bearing of the target at time~$t$, and let $d(t)$ be the actual distance. The CR is defined through piecewise linear interpolation across the $\alpha$-boundaries:
+\begin{equation}
+    \text{CR}(t) =
+    \begin{cases}
+        1 & \text{if } d(t) \leq r_{\min}(\theta), \\[4pt]
+        1 - \displaystyle\int_0^{d(t) - r_{\min}(\theta)} f_{\delta(\theta)}(\omega) \, d\omega & \text{if } r_{\min}(\theta) < d(t) \leq l(\theta), \\[4pt]
+        0 & \text{if } d(t) > l(\theta),
+    \end{cases}
+    \label{eq:case_cr}
+\end{equation}
+where $f_{\delta(\theta)}$ is the probability density function of the shifted CSSD in sector~$\theta$, as defined in Eq.~\eqref{eq:kde}. In practice, the CR is evaluated by linear interpolation through the discrete $\alpha$-breakpoints: $\text{CR} = 1$ inside the forbidden boundary, $\text{CR} = 0.5$ at the $\alpha = 0.5$ contour, and $\text{CR}$ decreases to~0 beyond the $\alpha = 0.95$ contour.
+
+\section{Head-on encounter}
+\label{subsec:case_headon}
+
+Figure~\ref{fig:case_headon} presents a head-on encounter between a CARGO vessel (own ship, MMSI~209339000, $L = 170$~m) and a PASSENGER vessel (target, MMSI~257182000, $L = 224$~m). The two vessels approach each other on approximately reciprocal courses (COG $7^\circ$ vs.\ $184^\circ$) at a combined closing speed of approximately 32~knots. The encounter window spans 10~minutes centered on the CPA.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{img/06_case_headon_v2.png}
+    \caption{Head-on encounter case study. (a)~Geographic tracks with time-synchronization lines connecting simultaneous positions; the CPA location is marked. (b)~Target trajectory in the own ship's body-fixed polar reference frame, overlaid on the probabilistic domain boundaries. (c)~Actual distance and collision risk over time. (d)~DCPA and TCPA predictions at each time step.}
+    \label{fig:case_headon}
+\end{figure}
+
+Panel~(a) shows the geographic tracks of both vessels with time-synchronization lines connecting simultaneous positions at 2-minute intervals. Panel~(b) displays the target trajectory in the own ship's polar coordinate frame: the target approaches from the bow sector, passes through the desired boundary into the warning zone, and exits on the port side after CPA. Consistent with COLREGS Rule~14, both vessels alter course to starboard, resulting in a port-to-port passage.
+
+Panel~(c) shows the distance decreasing from 1.95~NM to a CPA of 0.33~NM, while the collision risk rises from 0 to a peak of 1.0, indicating that the target briefly enters the forbidden zone at the bearing of closest approach. The directional dependence of the domain is visible in panel~(b): the forbidden boundary is narrower abeam than ahead, so the same physical distance yields a higher CR when the target is near the bow than when it has moved abeam. Panel~(d) confirms the convergence of the predictive metrics: the DCPA stabilizes near 0.32~NM as the encounter develops, and the TCPA decreases linearly from $+3.6$~min to $-4.8$~min, crossing zero at the CPA moment. The close agreement between the actual CPA distance (0.33~NM) and the DCPA at CPA (0.32~NM) reflects the nearly constant courses maintained by both vessels throughout the encounter.
+
+\section{Crossing encounter}
+\label{subsec:case_crossing}
+
+Figure~\ref{fig:case_crossing} shows a crossing encounter between a CARGO vessel (own ship, MMSI~210195000, $L = 170$~m) and a PASSENGER vessel (target, MMSI~265874000, $L = 177$~m). The own ship steams on COG $234^\circ$ while the target approaches from the starboard bow on COG $23^\circ$, creating a nearly perpendicular crossing geometry.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{img/06_case_crossing_v2.png}
+    \caption{Crossing encounter case study. (a)~Geographic tracks. (b)~Polar domain and target trajectory. (c)~Distance and collision risk. (d)~DCPA and TCPA.}
+    \label{fig:case_crossing}
+\end{figure}
+
+The target enters the domain from the starboard side, passes through the caution and warning zones, and exits on the port quarter. Under COLREGS Rule~15, the give-way vessel must keep out of the way of the stand-on vessel. Because the domain's forbidden boundary extends farther on the port side than on the starboard side, the CR decreases as the target transitions from the starboard bow to the port quarter, even at a similar physical distance. The CPA distance of 0.49~NM falls between the forbidden and desired boundaries, producing a peak collision risk of approximately 0.9. The DCPA predictions converge toward the actual CPA distance as the encounter progresses, while the TCPA decreases steadily and crosses zero at the moment of closest approach.
+
+\section{Overtaking encounter}
+\label{subsec:case_overtaking}
+
+Figure~\ref{fig:case_overtaking} presents an overtaking scenario involving a CARGO vessel (own ship, MMSI~231836000, $L = 179$~m, SOG~14.6~kts) overtaking a smaller CARGO vessel (target, MMSI~355390000, $L = 100$~m, SOG~12.0~kts). Both vessels steam on similar headings (COG $141^\circ$ vs.\ $137^\circ$), with a relative speed of only 2.6~knots.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{img/06_case_overtaking_v2.png}
+    \caption{Overtaking encounter case study. (a)~Geographic tracks. (b)~Polar domain and target trajectory. (c)~Distance and collision risk. (d)~DCPA and TCPA.}
+    \label{fig:case_overtaking}
+\end{figure}
+
+The low relative speed produces two characteristic features. First, the encounter duration (20~minutes) is substantially longer than the head-on (10~min) and crossing (16~min) cases. Second, the target trajectory in panel~(b) spans a compact arc from the starboard bow ($55^\circ$) through the beam to the starboard quarter ($140^\circ$) at a nearly constant distance of 0.48--0.64~NM, reflecting the slow angular progression of the overtaking geometry. Because the domain is narrower abeam than in the bow or stern directions, the collision risk remains elevated as the target passes through the beam sector despite a roughly constant physical distance.
+
+The CPA distance of 0.48~NM is reached at $t = 10$~min, with a collision risk of approximately 0.89. Under COLREGS Rule~13, the overtaking vessel must keep clear until the target is well past and clear. The DCPA remains stable near 0.48~NM throughout the approach phase, and the TCPA decreases gradually from $+9.6$~min to near zero at CPA. A small residual TCPA of $+0.9$~min at the actual CPA moment reflects the own ship's slight course alteration (COG increasing from $140^\circ$ to $153^\circ$), which brought the actual closest approach earlier than the constant-course prediction.
+
+\section{Summary of case studies}
+
+The three case studies demonstrate that the probabilistic domain framework, combined with the DCPA, TCPA, and CR metrics, provides a comprehensive toolkit for real-time encounter risk assessment. The actual distance and CR capture the instantaneous risk level relative to the domain boundaries, while the DCPA and TCPA offer forward-looking predictions of the encounter outcome. Across all three encounter types, the DCPA converges to the actual CPA distance and the TCPA approaches zero as the closest point is reached, confirming the internal consistency of the metrics. The domain boundaries capture the directional dependence of navigational risk consistent with COLREGS conventions, and the continuous CR function provides finer risk resolution than discrete classification schemes.

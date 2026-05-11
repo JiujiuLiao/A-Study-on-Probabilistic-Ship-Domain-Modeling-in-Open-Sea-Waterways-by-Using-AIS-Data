@@ -1,0 +1,211 @@
+% Section content (chapter title set in chapters.tex)
+
+This section presents the probabilistic ship domains constructed from the open-sea CSSD data. Domains are constructed at the ship-type level for CARGO and TANKER vessels---the two types with sufficient data for reliable modeling---and analyzed in terms of domain structure, ship-type differences, sensitivity to operational conditions, and comparison with classical domain models.
+
+\section{Domain construction}
+\label{subsec:domain_construction}
+
+The 171{,}774 open-sea CSSD records are grouped by own-ship type. Two types provide sufficient data: CARGO (89{,}973 records, minimum 1{,}678 per sector) and TANKER (33{,}316 records, minimum 539 per sector). Both exceed the per-sector minimum of $n_{\min} = 500$ in all 24~bearing sectors, as determined through a bootstrap stability analysis in which $r_{\min}$ was resampled 30~times at varying sample sizes; at $n \geq 500$, the coefficient of variation stabilizes below 6\%.
+
+For each type, the $\alpha$-domain is constructed following the procedure described in Section~\ref{subsec:prob_domain}. Algorithm~\ref{alg:alpha_domain} provides the pseudocode.
+
+\begin{algorithm}[htbp]
+\caption{$\alpha$-domain construction}
+\label{alg:alpha_domain}
+\begin{algorithmic}[1]
+\Require CSSD records for one ship group, sector count $m = 24$, confidence levels $\{\alpha_1, \ldots, \alpha_p\}$
+\Ensure Forbidden boundary $r_{\min}(\theta)$, desired boundary $r^*(\theta)$, $\alpha$-contours $R_{\alpha}(\theta)$
+\Statex
+\For{each sector $\theta \in \{0, 1, \ldots, m-1\}$}
+    \State $\mathcal{D}_\theta \gets$ CSSD distances in sector $\theta$
+    \State Remove bottom 5th percentile of $\mathcal{D}_\theta$ \Comment{noise elimination}
+    \State $r_{\min}(\theta) \gets \min \mathcal{D}_\theta$ \Comment{forbidden boundary}
+    \State $\boldsymbol{\delta} \gets \mathcal{D}_\theta - r_{\min}(\theta)$ \Comment{shifted distances}
+    \State $\hat{f}_\delta \gets \mathrm{GaussianKDE}(\boldsymbol{\delta},\; h = h_{\mathrm{Scott}})$ \Comment{density estimation}
+    \State $\hat{F}_\delta(x) \gets \int_0^x \hat{f}_\delta(\omega)\,d\omega$ \Comment{cumulative distribution}
+    \For{each confidence level $\alpha_k$}
+        \State $\delta_{\alpha_k} \gets \hat{F}_\delta^{-1}(\alpha_k)$ \Comment{quantile inversion}
+        \State $R_{\alpha_k}(\theta) \gets r_{\min}(\theta) + \delta_{\alpha_k}$
+    \EndFor
+    \State $r^*(\theta) \gets \arg\max_{r}\; \hat{f}_\delta(r - r_{\min}) \;/\; r$ \Comment{desired boundary}
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+The implementation uses Scott's rule for KDE bandwidth selection and evaluates the CDF on a grid of 500 points for quantile inversion. For visualization, cubic spline interpolation with periodic boundary conditions produces smooth closed curves. The confidence levels are $\alpha \in \{0.50, 0.75, 0.90, 0.95\}$.
+
+\section{Domain structure}
+\label{subsec:domain_structure}
+
+Figure~\ref{fig:domain_showcase} illustrates the full probabilistic domain constructed from all 171{,}774 open-sea CSSD records, serving as a reference for the domain structure. Three types of boundaries define the domain:
+
+\begin{itemize}
+    \item The \emph{forbidden boundary} ($r_{\min}$, red solid line) represents the closest observed approach distance after noise removal. Vessels rarely penetrate this boundary under normal operations.
+    \item The \emph{desired boundary} ($r^*$, black dashed line) marks the distance at which the marginal benefit of additional clearance is maximized relative to the total distance.
+    \item The \emph{$\alpha$-contours} (light lines) enclose the region within which a proportion $\alpha$ of observed CSSD values fall.
+\end{itemize}
+
+The domain exhibits the characteristic elongated shape along the bow-stern axis, with narrower extent abeam and a wider port side than starboard side. These structural features are analyzed in detail by ship type in the following subsection.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\textwidth]{img/05_method_showcase.png}
+    \caption{Probabilistic ship domain constructed from all open-sea CSSD records ($n = 171{,}774$). The forbidden boundary (red) and desired boundary (black dashed) define the inner domain structure; $\alpha$-contours at 0.50, 0.75, 0.90, and 0.95 provide the outer envelope. All distances are in nautical miles.}
+    \label{fig:domain_showcase}
+\end{figure}
+
+\section{Ship-type comparison}
+\label{subsec:type_comparison}
+
+Figure~\ref{fig:type_comparison} presents the domains for CARGO and TANKER vessels side by side at the same radial scale, enabling direct visual comparison.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{img/05_type_comparison.png}
+    \caption{Probabilistic ship domains for CARGO (left) and TANKER (right) vessels, plotted at the same scale. TANKER vessels exhibit a noticeably larger forbidden boundary, reflecting additional navigational caution around hazardous cargo carriers.}
+    \label{fig:type_comparison}
+\end{figure}
+
+Both domains share a qualitative structure: (1)~elongation along the bow-stern axis, where encounter geometry concentrates approaching vessels; (2)~narrower extent abeam; and (3)~a wider port side than starboard side. However, TANKER vessels exhibit a systematically larger domain. To quantify the directional differences, Table~\ref{tab:domain_summary} reports the average boundary distances in three directions based on the COLREGS navigation light arcs: starboard ($0^\circ$--$112.5^\circ$), astern ($112.5^\circ$--$247.5^\circ$), and port ($247.5^\circ$--$360^\circ$). Each value is the mean of all sector-level boundary distances within the corresponding angular range.
+
+\begin{table}[htbp]
+\centering
+\caption{Average boundary distances (NM) in three directions and domain areas (NM$^2$) for CARGO and TANKER vessels. Directional averages follow the COLREGS navigation light arcs: starboard ($0^\circ$--$112.5^\circ$), astern ($112.5^\circ$--$247.5^\circ$), and port ($247.5^\circ$--$360^\circ$).}
+\label{tab:domain_summary}
+\small
+\begin{tabular}{@{}l ccc c ccc c@{}}
+\toprule
+ & \multicolumn{3}{c}{Forbidden ($r_{\min}$)} & & \multicolumn{3}{c}{Desired ($r^*$)} & \\
+\cmidrule(lr){2-4} \cmidrule(lr){6-8}
+Type & Stbd & Astern & Port & $A_{r_{\min}}$ & Stbd & Astern & Port & $A_{r^*}$ \\
+\midrule
+CARGO  & 0.39 & 0.47 & 0.46 & 0.63 & 0.61 & 0.80 & 0.74 & 1.84 \\
+TANKER & 0.48 & 0.50 & 0.53 & 0.82 & 0.72 & 0.76 & 0.92 & 2.18 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Several observations emerge:
+
+\begin{enumerate}
+    \item \emph{TANKER domains are larger}: The TANKER forbidden boundary area (0.82~NM$^2$) exceeds CARGO (0.63~NM$^2$) by 31\%. Across all three directions, TANKER forbidden distances are 6--23\% larger than CARGO, consistent with the expectation that vessels maintain greater clearance from tankers carrying hazardous or polluting cargo.
+
+    \item \emph{Directional pattern}: For both types, the starboard direction has the smallest forbidden boundary, while the astern and port directions are larger. The port-to-starboard ratio of the forbidden boundary is 1.19 for CARGO and 1.11 for TANKER. This asymmetry is \emph{opposite} to what COLREGS theory would predict for crossing-dominated traffic: under Rule~15, the own ship is the give-way vessel for targets approaching from starboard and must keep well clear, which should produce larger starboard distances. Indeed, \citeauthor{Goodwin1975}'s (\citeyear{Goodwin1975}) classical model assigns a larger radius to the starboard sector (0.85~NM) than to the port sector (0.70~NM). However, classifying encounters by relative course reveals that head-on situations (Rule~14) account for 51.5\% of all CSSD records---and 64.7\% of encounters recorded in the port sector, compared to only 30.8\% in the starboard sector. Under Rule~14, both vessels alter course to starboard and pass port-to-port, systematically concentrating cooperative, well-controlled passing distances on the port side. The dominance of head-on geometry in the open-sea study area therefore explains the observed port $>$ starboard asymmetry, consistent with the finding of \citet{zhang2019probabilistic} in the Singapore Strait.
+
+    \item \emph{$\alpha$-contour convergence}: While the forbidden boundaries differ substantially between the two types, the outer $\alpha$-contours converge. The $\alpha = 0.50$ area differs by only 8\% (CARGO: 4.80 vs.\ TANKER: 5.20~NM$^2$), and the $\alpha = 0.95$ areas are nearly identical. This convergence indicates that the broad distribution of passing distances is governed primarily by navigational conditions common to the study area, while the inner boundaries capture type-specific behavioral differences.
+\end{enumerate}
+
+\section{Domain characteristics under different operational conditions}
+\label{subsec:conditions}
+
+Having established the type-level domains, this subsection examines how the CARGO domain varies under four operational conditions: vessel length, vessel speed, traffic density, and time of day. For each condition, the CARGO records are divided into two subgroups and separate domains are constructed. All subgroups satisfy $n_{\min} = 500$ in every bearing sector, ensuring reliable boundary estimation.
+
+Figure~\ref{fig:conditions} presents the domain overlays for all four conditions, and Table~\ref{tab:conditions} summarises the domain areas.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{img/05_conditions_comparison.png}
+    \caption{CARGO domain comparison under four operational conditions. Each panel overlays the forbidden boundary (solid) and desired boundary (dashed) for two subgroups. (a)~Vessel length; (b)~vessel speed; (c)~traffic density; (d)~time of day.}
+    \label{fig:conditions}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Domain areas (NM$^2$) for CARGO subgroups under four operational conditions. The percentage difference is computed relative to the first group in each pair.}
+\label{tab:conditions}
+\small
+\begin{tabular}{@{}ll rccc@{}}
+\toprule
+Condition & Subgroup & $n$ & $A_{r_{\min}}$ & $A_{r^*}$ & $A_{\alpha=0.50}$ \\
+\midrule
+\multirow{2}{*}{Length}
+  & $<$100\,m          & 36{,}885 & 0.545 & 1.372 & 4.525 \\
+  & $\geq$100\,m       & 53{,}088 & 0.720 & 2.004 & 4.781 \\
+  & \emph{Difference}  &          & $+$32\% & $+$46\% & $+$6\% \\
+\addlinespace
+\multirow{2}{*}{Speed}
+  & $<$10\,kt          & 31{,}562 & 0.523 & 1.378 & 4.448 \\
+  & $\geq$10\,kt       & 58{,}411 & 0.712 & 2.097 & 4.803 \\
+  & \emph{Difference}  &          & $+$36\% & $+$52\% & $+$8\% \\
+\addlinespace
+\multirow{2}{*}{Density}
+  & Low ($\leq$2 ships) & 51{,}580 & 0.657 & 1.969 & 4.983 \\
+  & High ($>$2 ships)    & 38{,}393 & 0.605 & 1.377 & 4.612 \\
+  & \emph{Difference}   &          & $-$8\% & $-$30\% & $-$7\% \\
+\addlinespace
+\multirow{2}{*}{Time of day}
+  & Day (06--22\,h)    & 55{,}889 & 0.596 & 1.786 & 4.637 \\
+  & Night (22--06\,h)  & 34{,}084 & 0.700 & 1.793 & 4.743 \\
+  & \emph{Difference}  &          & $+$17\% & $+$0.4\% & $+$2\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Vessel length and speed.} Larger vessels ($\geq$100\,m) exhibit a 32\% larger forbidden boundary and a 46\% larger desired boundary than smaller vessels. A similar pattern holds for speed: faster vessels ($\geq$10\,kt) show 36\% and 52\% increases, respectively. However, vessel length and speed are positively correlated within the CARGO fleet ($r = 0.56$): the mean speed of ships under 100\,m is 9.6\,kt, compared to 12.2\,kt for ships of 100\,m and above. The observed domain differences therefore reflect the combined influence of both factors, and their individual contributions cannot be isolated from these data.
+
+\textbf{Traffic density.} Traffic density is measured as the number of distinct vessels within a 5~NM radius of the own ship, computed from the 30-second interpolated AIS trajectories ($\pm$60\,s tolerance). This radius reflects a typical radar observation range for situational awareness in open-sea navigation, as distinct from the 2~NM threshold used for CSSD extraction. Crucially, traffic density is uncorrelated with vessel length ($r = -0.02$) and speed ($r = 0.00$), providing a comparison free of the confounding that affects the length and speed analyses. Under high-density conditions, the desired boundary shrinks by 30\%, while the forbidden boundary decreases by only 8\%. Figure~\ref{fig:density_distribution} shows the density distribution and its spatial pattern: high-density observations concentrate along established shipping lanes (the Skagerrak, Kattegat, and German Bight approaches), while low-density observations are dispersed across the open North Sea.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{img/05_density_distribution.png}
+    \caption{Traffic density for CARGO CSSD records. (a)~Distribution of the number of ships within 5~NM; the dashed line marks the threshold between low ($\leq$2) and high ($>$2) density groups. (b)~Spatial distribution across the study area, with color indicating local density.}
+    \label{fig:density_distribution}
+\end{figure}
+
+\textbf{Time of day.} Day and night subgroups have nearly identical mean vessel length (131\,m vs.\ 131\,m), speed (11.1\,kt vs.\ 11.1\,kt), and traffic density (2.54 vs.\ 2.47 ships), making this an unconfounded comparison. The night-time forbidden boundary is 17\% larger than the daytime boundary, while the desired boundary is virtually unchanged ($+$0.4\%). This suggests that reduced visibility at night causes mariners to maintain a larger minimum safety distance, without altering their overall preferred passing distance.
+
+\textbf{Synthesis.} Among the four conditions, traffic density and time of day provide the most causally reliable comparisons: both are empirically uncorrelated with vessel length and speed ($r \approx 0$), isolating the effect of spatial crowding and visibility without the length--speed confounding that affects the first two conditions. The four conditions reveal that the forbidden and desired boundaries respond to different factors. The forbidden boundary---the hard safety limit---is most sensitive to visibility conditions (day/night: $+$17\%) and vessel characteristics (length: $+$32\%), while the desired boundary---the preferred passing distance---is most sensitive to traffic density ($-$30\%) and vessel characteristics (length: $+$46\%). This differential sensitivity supports the interpretation that the probabilistic framework captures distinct behavioural layers: the forbidden boundary reflects safety-critical decision-making, while the desired boundary reflects navigational comfort under varying spatial constraints.
+
+\section{Comparison with classical domain models}
+\label{subsec:classical}
+
+The empirical probabilistic domains are compared with three classical deterministic models to contextualize the results within the broader literature. All three models are expressed in polar form $r(\theta)$, where $\theta = 0^\circ$ is the bow direction and angles increase clockwise, matching the convention used throughout this study.
+
+\citet{Fujii_Tanaka_1971} proposed a symmetric elliptical domain for open waters, parameterized by ship length~$L$, following the formulation adopted by \citet{zhang2019probabilistic}:
+\begin{equation}
+    r(\theta) = \frac{ab}{\sqrt{(b\cos\theta)^2 + (a\sin\theta)^2}}, \quad a = 8L,\; b = 3.2L
+    \label{eq:fujii}
+\end{equation}
+where $a$ and $b$ are the semi-axes in the fore-aft and abeam directions, respectively. Using the mean CARGO ship length $L = 131$\,m $= 0.071$\,NM, the model yields $a = 0.567$\,NM and $b = 0.227$\,NM.
+
+\citet{Goodwin1975} defined a three-sector circular domain based on COLREGS navigation light arcs, derived from radar observations in the southern North Sea:
+\begin{equation}
+    r(\theta) = \begin{cases}
+        0.85 \text{ NM} & 0^\circ \leq \theta < 112.5^\circ \quad \text{(starboard)} \\
+        0.45 \text{ NM} & 112.5^\circ \leq \theta < 247.5^\circ \quad \text{(stern)} \\
+        0.70 \text{ NM} & 247.5^\circ \leq \theta < 360^\circ \quad \text{(port)}
+    \end{cases}
+    \label{eq:goodwin}
+\end{equation}
+These fixed radii are independent of ship length.
+
+\citet{coldwell1983marine} proposed an asymmetric elliptical domain based on Dover Strait observations:
+\begin{equation}
+    r(\theta) = \frac{a \cdot b(\theta)}{\sqrt{\bigl(b(\theta)\cos\theta\bigr)^2 + (a\sin\theta)^2}}, \quad
+    a = 0.305 \text{ NM}, \;
+    b(\theta) = \begin{cases} 0.325 \text{ NM} & \text{(starboard)} \\ 0.175 \text{ NM} & \text{(port)} \end{cases}
+    \label{eq:coldwell}
+\end{equation}
+where $a$ is the fore-aft semi-axis and $b(\theta)$ switches between starboard and port values at $\theta = 0^\circ$ and $180^\circ$.
+
+Figure~\ref{fig:classical} overlays these classical models with the empirical domain for CARGO vessels.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\textwidth]{img/05_classical_comparison.png}
+    \caption{Comparison of the empirical probabilistic domain (CARGO) with classical domain models. The Fujii model is computed using the mean CARGO ship length. All distances in nautical miles.}
+    \label{fig:classical}
+\end{figure}
+
+A natural correspondence emerges between the probabilistic boundary types and the classical models:
+
+\begin{itemize}
+    \item The \emph{forbidden boundary} is comparable in scale to the Fujii and Coldwell models, which represent the minimum tolerated proximity.
+
+    \item The \emph{desired boundary} corresponds to the scale of Goodwin's model, which captures preferred passing distances.
+
+    \item The \emph{$\alpha$-contours} extend beyond all classical models, representing the full statistical distribution of passing distances---a dimension that deterministic models cannot capture.
+\end{itemize}
+
+This correspondence supports the interpretation that the probabilistic framework subsumes classical models: the forbidden boundary captures the hard safety limit, the desired boundary captures navigational preference, and the $\alpha$-contours provide the uncertainty envelope.
+
