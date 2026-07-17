@@ -1,0 +1,32 @@
+# Output, caches, and large generated files
+output/
+output/*
+data/
+*.parquet
+*.pkl
+*.csv
+*.sqlite
+
+# Python environment
+.venv/
+venv/
+ship_domain_venv/
+
+# Bytecode
+__pycache__/
+*.py[cod]
+
+# Logs
+*.log
+
+# OS artifacts
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Matplotlib cache
+*.png
+
+# Git LFS attributes
+.gitattributes
